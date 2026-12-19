@@ -1,0 +1,14 @@
+# Local OAuth credentials (copy config.example.bzg to config.bzg)
+config.bzg
+
+# Local TLS certificates and private keys
+cert/
+*.pem
+*.key
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+lib/

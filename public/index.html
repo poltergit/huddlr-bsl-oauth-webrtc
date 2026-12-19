@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huddlr: Hop on a huddle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%237c5cff'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='800' text-anchor='middle' fill='white' font-family='sans-serif'%3EH%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0d17;--panel:#141828;--panel2:#1c2136;--line:#2a3050;--text:#eef0ff;--mute:#8d93b8;--brand:#7c5cff;--brand2:#22d3ee;--red:#ef4444;--green:#22c55e;--r:16px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.hidden{display:none!important}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;letter-spacing:-.02em}
+.logo i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-style:normal;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+/* LOGIN */
+#login{min-height:100%;display:grid;grid-template-columns:1.1fr 1fr}
+.hero{padding:48px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(900px 500px at 20% 10%,#3b2a9a66,transparent),radial-gradient(700px 500px at 90% 90%,#0e7490aa,transparent),#0e1122}
+.hero h1{font-size:clamp(2.2rem,4.5vw,3.6rem);line-height:1.05;letter-spacing:-.03em;margin:24px 0 14px}
+.hero h1 span{background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mute);max-width:440px;line-height:1.6}
+.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:440px;margin-top:28px}
+.preview b{aspect-ratio:4/3;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;border:1px solid #ffffff18}
+.preview b:nth-child(1){background:#7c5cff44}.preview b:nth-child(2){background:#22d3ee33}.preview b:nth-child(3){background:#f472b633}
+.preview b:nth-child(4){background:#22c55e33}.preview b:nth-child(5){background:#f59e0b33}.preview b:nth-child(6){background:#ffffff12}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.chips span{font-size:.8rem;padding:6px 12px;border-radius:99px;background:#ffffff10;border:1px solid #ffffff18;color:#cfd3f5}
+.foot{font-size:.8rem;color:var(--mute)}
+.card-wrap{display:grid;place-items:center;padding:32px}
+.card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:36px 32px;box-shadow:0 30px 80px #0008}
+.card h2{font-size:1.5rem;margin-bottom:6px}.card .sub{color:var(--mute);margin-bottom:26px;font-size:.95rem}
+.oauth{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:13px;border-radius:12px;font-weight:600;text-decoration:none;margin-bottom:12px;border:1px solid var(--line);transition:.15s}
+.oauth:hover{transform:translateY(-1px)}
+.oauth.g{background:#fff;color:#1f1f1f}.oauth.gh{background:#24292f;color:#fff}
+.oauth svg{width:20px;height:20px}
+.note{font-size:.78rem;color:var(--mute);text-align:center;margin-top:18px;line-height:1.5}
+#session-status{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--mute);font-size:.9rem;margin-bottom:16px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--brand2);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#error{background:#ef44441f;border:1px solid #ef444466;color:#fecaca;padding:10px 14px;border-radius:10px;font-size:.88rem;margin-bottom:14px}
+/* APP */
+#app{height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.hr{display:flex;align-items:center;gap:12px}
+#status{font-size:.82rem;color:var(--mute);padding:6px 12px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;gap:8px}
+#status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+#status.live::before{background:var(--green);box-shadow:0 0 0 4px #22c55e33}
+#identity{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600}
+.av{width:30px;height:30px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;font-size:.8rem;font-weight:700;color:#fff;flex:none}
+#logout{padding:8px 14px;border-radius:10px;border:1px solid var(--line);font-size:.85rem}#logout:hover{background:var(--panel2)}
+.main{flex:1;display:flex;min-height:0}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0}
+#videos{flex:1;display:grid;gap:12px;padding:16px;min-height:0;align-content:center;grid-template-columns:repeat(var(--cols,1),1fr);grid-auto-rows:minmax(0,1fr)}
+.tile{position:relative;border-radius:var(--r);overflow:hidden;background:var(--panel2);border:1px solid var(--line);min-height:120px;display:grid;place-items:center}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#local{transform:scaleX(-1)}
+.tile .ph{width:25%;max-width:90px;aspect-ratio:1;border-radius:50%;font-size:1.6rem;overflow:hidden}
+.tile .ph img{width:100%;height:100%;object-fit:cover}
+.tile.cam-off video{visibility:hidden}
+.badge{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:99px;font-size:.78rem;background:#000a;backdrop-filter:blur(6px);display:flex;gap:6px;align-items:center;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--mute);text-align:center;font-size:.9rem;grid-column:1/-1}
+.controls{display:flex;justify-content:center;gap:12px;padding:14px;align-items:center}
+.cb{width:52px;height:52px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:1.2rem;display:grid;place-items:center;transition:.15s}
+.cb:hover{background:#262c48}.cb.off{background:var(--red);border-color:var(--red)}
+.pill{padding:0 22px;height:52px;border-radius:99px;font-weight:700}
+#join{background:linear-gradient(90deg,var(--brand),#5b8cff);color:#fff}
+#leave{background:var(--red);color:#fff}
+#chat-toggle{display:none}
+aside{width:330px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+aside h3{padding:14px 16px;font-size:.95rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+#chat-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:8px;max-width:92%}.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.bub{background:var(--panel2);padding:8px 12px;border-radius:14px 14px 14px 4px;font-size:.9rem;line-height:1.4;word-break:break-word}
+.msg.me .bub{background:var(--brand);border-radius:14px 14px 4px 14px}
+.who{font-size:.72rem;color:var(--mute);margin-bottom:2px}.msg.me .who{text-align:right}
+.sys{align-self:center;font-size:.75rem;color:var(--mute)}
+#chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+#chat-input{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:99px;font:inherit;outline:0}
+#chat-input:focus{border-color:var(--brand)}
+#chat-send{background:var(--brand);width:42px;border-radius:50%;color:#fff}
+#chat-send:disabled,#chat-input:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:860px){
+#login{grid-template-columns:1fr}.hero{padding:28px;gap:24px}.preview,.hero p{display:none}
+#identity span{display:none}
+#chat-toggle{display:grid}
+aside{position:fixed;right:0;top:0;bottom:0;width:min(92vw,360px);z-index:20;transform:translateX(100%);transition:.25s}
+aside.open{transform:none;box-shadow:-20px 0 60px #000a}
+#videos{--cols:1!important;overflow-y:auto;align-content:start;grid-auto-rows:minmax(180px,auto)}
+}
+
+/* GENERATIVE SIGN-IN EXPERIENCE */
+#login{position:relative;overflow:hidden;background:#090b13}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(30px,5vw,72px);background:radial-gradient(ellipse at 12% 18%,#6546c733,transparent 42%),radial-gradient(ellipse at 82% 82%,#087d9560,transparent 46%),linear-gradient(145deg,#101326,#0a0d17 68%)}
+.hero:before,.hero:after{content:"";position:absolute;z-index:-1;border:1px solid #ffffff0c;border-radius:50%;pointer-events:none}
+.hero:before{width:620px;height:620px;right:-300px;top:-250px}
+.hero:after{width:430px;height:430px;right:-205px;top:-155px}
+.eyebrow,.card-kicker{font-size:.68rem;letter-spacing:.18em;font-weight:800;color:#a9a5d4}
+.eyebrow{display:flex;align-items:center;gap:10px}
+.eyebrow span{width:7px;height:7px;border-radius:50%;background:#6ce5d5;box-shadow:0 0 14px #6ce5d5}
+.hero h1{font-size:clamp(3rem,6vw,5.6rem);line-height:.99;letter-spacing:-.065em;font-weight:750;margin:26px 0 20px}
+.hero h1 span{background:linear-gradient(105deg,#b6a2ff 5%,#78e6df 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:410px;font-size:1.02rem;color:#a7acc4;line-height:1.75}
+.visual-wrap{position:relative;width:min(100%,520px);height:clamp(220px,30vw,330px);margin:20px 0 12px;isolation:isolate}
+#network-art{position:absolute;inset:0;width:100%;height:100%;opacity:.9}
+.visual-orbit{position:absolute;left:50%;top:50%;border:1px solid #b8b4ff26;border-radius:50%;transform:translate(-50%,-50%) rotate(-18deg);pointer-events:none}
+.orbit-a{width:75%;height:75%}.orbit-b{width:54%;height:115%;transform:translate(-50%,-50%) rotate(58deg);border-color:#62e4dc30}
+.visual-core{position:absolute;left:50%;top:50%;width:112px;height:112px;transform:translate(-50%,-50%);border-radius:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(145deg,#25274bdf,#101a2cdd);border:1px solid #bdb4ff50;box-shadow:0 0 70px #7765ff33,inset 0 1px #ffffff30;backdrop-filter:blur(14px)}
+.core-mark{font-size:2.5rem;font-weight:900;line-height:1;background:linear-gradient(135deg,#c6b7ff,#6ee8df);-webkit-background-clip:text;background-clip:text;color:transparent}
+.core-caption{font-size:.48rem;letter-spacing:.16em;text-align:center;color:#b8c0dc;line-height:1.5}
+.float-tag{position:absolute;display:flex;align-items:center;gap:9px;padding:10px 13px;border:1px solid #ffffff20;background:#11182bd9;border-radius:12px;box-shadow:0 14px 40px #0005;backdrop-filter:blur(12px);font-size:.58rem;letter-spacing:.11em;color:#d5d9ee}
+.tag-one{left:1%;top:17%}.tag-one i,.signal-dot{width:7px;height:7px;border-radius:50%;background:#67e8d1;box-shadow:0 0 12px #67e8d1}
+.tag-two{right:0;top:13%;gap:10px}.tag-two b{font-size:1.5rem;color:#b9a8ff}.tag-two span{font-size:.52rem;line-height:1.4;color:#aeb6d1}
+.tag-three{left:13%;bottom:8%}
+.chips{gap:8px;margin-top:14px}.chips span{font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;padding:8px 11px;border-color:#ffffff12;background:#ffffff08;color:#aeb6cc}
+.foot{display:flex;justify-content:space-between;gap:12px;font-size:.62rem;letter-spacing:.13em;color:#777f9d}
+.card-wrap{position:relative;background:radial-gradient(ellipse at 50% 50%,#20234455,transparent 65%);padding:clamp(22px,4vw,60px)}
+.card{max-width:430px;padding:clamp(28px,4vw,42px);background:linear-gradient(155deg,#191e31f5,#111625f5);border:1px solid #ffffff18;border-radius:26px;box-shadow:0 32px 100px #0009,inset 0 1px #ffffff0b}
+.card-kicker{margin-bottom:15px;color:#8e91bd}
+.card h2{font-size:clamp(1.65rem,3vw,2rem);letter-spacing:-.045em;margin-bottom:9px}
+.card .sub{color:#9da5bd;line-height:1.6;margin-bottom:28px}
+.oauth{min-height:56px;border-radius:13px;font-size:.9rem;justify-content:flex-start;padding:0 18px;margin-bottom:12px;transition:transform .22s,border-color .22s,box-shadow .22s}
+.oauth:hover{transform:translateY(-2px);box-shadow:0 12px 28px #0005}
+.oauth.g{background:#f7f8fc;color:#171923;border-color:#fff}
+.oauth.gh{background:#202638;color:#f5f6ff;border-color:#424a60}
+.oauth svg{width:21px;height:21px;flex:none}
+.oauth:focus-visible,#logout:focus-visible,button:focus-visible{outline:3px solid #81e8df;outline-offset:3px}
+.secure-note{display:flex;gap:12px;align-items:center;margin-top:22px;padding:13px;border:1px solid #6ce5d522;background:#6ce5d20b;border-radius:12px;color:#aeb8cc;font-size:.76rem;line-height:1.5}
+.secure-note strong{color:#dce6f5;font-size:.78rem}
+.secure-icon{width:26px;height:26px;display:grid;place-items:center;flex:none;border-radius:8px;background:#6ce5d51a;color:#75e7d4;font-weight:900}
+.note{margin-top:14px;font-size:.7rem;color:#818ba5}
+#session-status{font-size:.82rem}
+@media(max-width:860px){
+ #login{min-height:100%;grid-template-columns:1fr}
+ .hero{padding:30px 26px 20px;gap:15px}
+ .hero h1{font-size:clamp(2.8rem,12vw,4.2rem);margin:18px 0 12px}
+ .hero p{font-size:.9rem}
+ .visual-wrap{height:205px;margin:10px 0 0}
+ .visual-core{width:88px;height:88px;border-radius:27px}
+ .core-mark{font-size:2rem}
+ .tag-one{left:0;top:12%}.tag-two{right:0;top:8%}.tag-three{left:7%;bottom:4%}
+ .chips{margin-top:8px}
+ .foot{font-size:.54rem}
+ .card-wrap{padding:22px 18px 34px}
+ .card{max-width:480px}
+}
+@media(max-width:420px){.tag-three{left:0}.float-tag{padding:8px 9px;font-size:.5rem}.tag-two span{font-size:.46rem}.chips span{font-size:.56rem}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+</style>
+</head>
+<body>
+
+<!-- LOGIN VIEW -->
+<section id="login">
+  <div class="hero">
+    <div>
+      <div class="logo"><i>H</i>Huddlr</div>
+      <div class="eyebrow"><span></span> A MORE HUMAN WAY TO MEET</div>
+      <h1>Good ideas<br>happen <span>together.</span></h1>
+      <p>A focused space for face-to-face conversations. Bring your people into one room, share a thought, and let the conversation move.</p>
+      <div class="visual-wrap" aria-label="Abstract illustration of connected people">
+        <canvas id="network-art" aria-hidden="true"></canvas>
+        <div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div>
+        <div class="visual-core"><span class="core-mark">H</span><span class="core-caption">YOUR SPACE<br>TO CONNECT</span></div>
+        <div class="float-tag tag-one"><i></i> LIVE CONVERSATION</div>
+        <div class="float-tag tag-two"><b>08</b><span>PEOPLE<br>MAXIMUM</span></div>
+        <div class="float-tag tag-three"><span class="signal-dot"></span> HTTPS + WSS SESSION</div>
+      </div>
+      <div class="chips"><span>01 / Video rooms</span><span>02 / Live chat</span><span>03 / Secure sign-in</span></div>
+    </div>
+    <div class="foot"><span>HUDDLR / 01</span><span>BUILT FOR REAL CONVERSATION</span><span>BSL · WEBRTC</span></div>
+  </div>
+  <div class="card-wrap">
+    <div class="card">
+      <div class="card-kicker">YOUR HUDDLR ACCOUNT</div>
+      <h2>Step into the room.</h2>
+      <p class="sub">Choose a secure sign-in method to continue.</p>
+      <div id="session-status"><div class="spin"></div><span>Checking your session…</span></div>
+      <div id="error" class="hidden" role="alert"></div>
+      <div id="oauth-buttons" class="hidden">
+        <a class="oauth g" href="/login/google">
+          <svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+          Continue with Google</a>
+        <a class="oauth gh" href="/login/github">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          Continue with GitHub</a>
+        <div class="secure-note"><span class="secure-icon">✓</span><span><strong>Secure authorization</strong><br>Huddlr never receives or stores your provider password.</span></div>
+        <p class="note">Continue only with an account you trust. You can sign out at any time.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APP VIEW -->
+<section id="app" class="hidden">
+  <header>
+    <div class="logo"><i>H</i>Huddlr</div>
+    <div class="hr">
+      <div id="status">Not in a call</div>
+      <div id="identity"></div>
+      <button id="logout">Log out</button>
+    </div>
+  </header>
+  <div class="main">
+    <div class="stage">
+      <div id="videos">
+        <div class="tile" id="local-tile">
+          <div class="av ph" id="local-ph"></div>
+          <video id="local" autoplay muted playsinline></video>
+          <div class="badge">You</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="cb" id="audio-toggle" title="Mute / unmute microphone" aria-label="Toggle microphone">🎤</button>
+        <button class="cb" id="video-toggle" title="Camera on / off" aria-label="Toggle camera">📷</button>
+        <button class="pill" id="join">Join call</button>
+        <button class="pill hidden" id="leave">Leave call</button>
+        <button class="cb" id="chat-toggle" title="Chat" aria-label="Open chat">💬</button>
+      </div>
+    </div>
+    <aside id="chat">
+      <h3>Chat <button id="chat-close" class="hidden" aria-label="Close">✕</button></h3>
+      <div id="chat-log"><div class="sys">Join the call to start chatting.</div></div>
+      <form id="chat-form" autocomplete="off">
+        <input id="chat-input" placeholder="Message the huddle…" maxlength="1000" disabled>
+        <button id="chat-send" type="submit" disabled aria-label="Send">➤</button>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX = 8, ICE = {iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
+let me = null, myId = null, ws = null, stream = null, camOn = true, micOn = true;
+const peers = new Map(), users = new Map();
+
+const initials = n => (n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+function fillAvatar(el, u){
+  el.textContent = ""; 
+  if (u && u.picture){ const i = new Image(); i.src = u.picture; i.referrerPolicy = "no-referrer"; i.alt = ""; i.onerror = () => { el.textContent = initials(u.name); }; el.appendChild(i); }
+  else el.textContent = initials(u && u.name);
+}
+function showError(m){ const e=$("error"); e.textContent=m; e.classList.remove("hidden"); }
+
+/* ---------- session ---------- */
+async function boot(){
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("error")) showError("Sign-in was cancelled or failed. Please try again.");
+  try{
+    const r = await fetch("/api/me",{credentials:"same-origin"});
+    if(!r.ok) throw 0;
+    const p = await r.json();
+    me = {name: p.name || p.login || "Participant", picture: p.picture || p.avatar_url || ""};
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    const id=$("identity"); id.innerHTML=""; const a=document.createElement("div"); a.className="av"; fillAvatar(a,me);
+    const s=document.createElement("span"); s.textContent=me.name; id.append(a,s);
+    fillAvatar($("local-ph"),me); layout(); setStatus();
+  }catch(e){
+    $("session-status").classList.add("hidden"); $("oauth-buttons").classList.remove("hidden");
+  }
+}
+$("logout").onclick = async()=>{ leave(); try{ await fetch("/logout",{method:"POST",credentials:"same-origin"}); }catch(e){} location.href="/"; };
+
+/* ---------- layout / status ---------- */
+function layout(){
+  const n = $("videos").querySelectorAll(".tile").length;
+  $("videos").style.setProperty("--cols", n<=1?1:n<=4?2:n<=6?3:4);
+}
+function setStatus(){
+  const connected = !!ws && ws.readyState===WebSocket.OPEN;
+  const s=$("status"), n = connected ? peers.size+1 : 0;
+  s.textContent = connected ? `Live · ${n} / ${MAX}` : (ws ? "Connecting…" : "Not in a call");
+  s.classList.toggle("live", connected);
+}
+
+/* ---------- media ---------- */
+async function getMedia(){
+  try{ return await navigator.mediaDevices.getUserMedia({video:true,audio:true}); }
+  catch(e){ try{ camOn=false; return await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e2){ micOn=false; throw e2; } }
+}
+function syncToggles(){
+  $("audio-toggle").classList.toggle("off",!micOn); $("audio-toggle").textContent = micOn?"🎤":"🔇";
+  $("video-toggle").classList.toggle("off",!camOn); $("video-toggle").textContent = camOn?"📷":"🚫";
+  $("local-tile").classList.toggle("cam-off",!camOn);
+}
+$("audio-toggle").onclick = ()=>{
+  if(stream && stream.getAudioTracks().length===0){ alert("No microphone track is available. Check browser permissions and rejoin."); return; }
+  micOn=!micOn; if(stream) stream.getAudioTracks().forEach(t=>t.enabled=micOn); syncToggles();
+};
+$("video-toggle").onclick = ()=>{
+  if(stream && stream.getVideoTracks().length===0){ alert("No camera track is available. Check browser permissions and rejoin."); return; }
+  camOn=!camOn; if(stream) stream.getVideoTracks().forEach(t=>t.enabled=camOn); syncToggles();
+};
+
+/* ---------- call ---------- */
+$("join").onclick = async()=>{
+  $("join").disabled = true;
+  try{ stream = await getMedia(); }
+  catch(e){ alert("Huddlr needs camera/microphone access to join. Check your browser permissions."); $("join").disabled=false; return; }
+  stream.getAudioTracks().forEach(t=>t.enabled=micOn); stream.getVideoTracks().forEach(t=>t.enabled=camOn);
+  $("local").srcObject = stream; syncToggles();
+  ws = new WebSocket(`wss://${location.host}/signal`);
+  ws.onopen = ()=>{ $("join").classList.add("hidden"); $("join").disabled=false; $("leave").classList.remove("hidden");
+    $("chat-input").disabled=false; $("chat-send").disabled=false; $("chat-log").innerHTML=""; sys("You joined the huddle."); setStatus(); };
+  ws.onmessage = e => {
+    try { handle(JSON.parse(e.data)); }
+    catch(error) { console.error("Invalid signaling message", error); }
+  };
+  ws.onerror = ()=>{ sys("Connection problem. Check the server and try joining again."); };
+  ws.onclose = ()=>{ if(ws) sys("The call connection was closed."); leave(); };
+};
+$("leave").onclick = ()=>leave();
+function leave(){
+  if(ws){ const w=ws; ws=null; w.onclose=null; try{w.close();}catch(e){} }
+  peers.forEach((p,id)=>closePeer(id));
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $("local").srcObject=null; }
+  users.clear(); myId=null;
+  $("leave").classList.add("hidden"); $("join").classList.remove("hidden"); $("join").disabled=false;
+  $("chat-input").disabled=true; $("chat-send").disabled=true;
+  setStatus(); layout();
+}
+const send = o => ws && ws.readyState===1 && ws.send(JSON.stringify(o));
+
+function handle(m){
+  if(m.kind==="self"){ myId=m.id; }
+  else if(m.kind==="existing"){ users.set(m.id,m.user); makePeer(m.id,true); }
+  else if(m.kind==="joined"){ users.set(m.id,m.user); makePeer(m.id,false); sys(`${m.user.name} joined`); }
+  else if(m.kind==="left"){ const u=users.get(m.id); if(u) sys(`${u.name} left`); closePeer(m.id); users.delete(m.id); }
+  else if(m.kind==="signal"){ onSignal(m.from,m.data); }
+  else if(m.kind==="chat"){ addChat(m.from,m.text); }
+}
+
+function makePeer(id, initiator){
+  if(peers.has(id)) return peers.get(id);
+  const u = users.get(id) || {name:"Participant",picture:""};
+  const pc = new RTCPeerConnection(ICE), p = {pc, queue:[], tile:null};
+  peers.set(id,p);
+  const tile=document.createElement("div"); tile.className="tile";
+  const ph=document.createElement("div"); ph.className="av ph"; fillAvatar(ph,u);
+  const v=document.createElement("video"); v.autoplay=true; v.playsInline=true;
+  const b=document.createElement("div"); b.className="badge"; b.textContent=u.name;
+  tile.append(ph,v,b); $("videos").appendChild(tile); p.tile=tile; layout(); setStatus();
+  if(stream) stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.ontrack = e => { v.srcObject = e.streams[0]; };
+  pc.onicecandidate = e => { if(e.candidate) send({kind:"signal",target:id,data:{candidate:e.candidate}}); };
+  pc.onconnectionstatechange = ()=>{ if(pc.connectionState==="failed") pc.restartIce && pc.restartIce(); };
+  if(initiator){
+    pc.onnegotiationneeded = async()=>{ try{ await pc.setLocalDescription(await pc.createOffer());
+      send({kind:"signal",target:id,data:{sdp:pc.localDescription}}); }catch(e){console.error(e);} };
+    if(!stream){ pc.addTransceiver("video",{direction:"recvonly"}); pc.addTransceiver("audio",{direction:"recvonly"}); }
+  }
+  return p;
+}
+async function onSignal(from,d){
+  const p = peers.get(from) || makePeer(from,false), pc=p.pc;
+  try{
+    if(d.sdp){
+      await pc.setRemoteDescription(d.sdp);
+      while(p.queue.length) await pc.addIceCandidate(p.queue.shift());
+      if(d.sdp.type==="offer"){ await pc.setLocalDescription(await pc.createAnswer());
+        send({kind:"signal",target:from,data:{sdp:pc.localDescription}}); }
+    }else if(d.candidate){
+      if(pc.remoteDescription) await pc.addIceCandidate(d.candidate); else p.queue.push(d.candidate);
+    }
+  }catch(e){ console.error("signal error",e); }
+}
+function closePeer(id){
+  const p=peers.get(id); if(!p) return;
+  try{p.pc.close();}catch(e){} p.tile.remove(); peers.delete(id); layout(); setStatus();
+}
+
+/* ---------- chat ---------- */
+function sys(t){ const d=document.createElement("div"); d.className="sys"; d.textContent=t; $("chat-log").appendChild(d); scroll(); }
+function scroll(){ const l=$("chat-log"); l.scrollTop=l.scrollHeight; }
+function addChat(from,text){
+  const mine = from===myId, u = mine ? me : (users.get(from)||{name:"Participant",picture:""});
+  const row=document.createElement("div"); row.className="msg"+(mine?" me":"");
+  const a=document.createElement("div"); a.className="av"; fillAvatar(a,u);
+  const box=document.createElement("div"), w=document.createElement("div"), bub=document.createElement("div");
+  w.className="who"; w.textContent=mine?"You":u.name; bub.className="bub"; bub.textContent=text;
+  box.append(w,bub); row.append(a,box); $("chat-log").appendChild(row); scroll();
+}
+$("chat-form").onsubmit = e=>{ e.preventDefault(); const t=$("chat-input").value.trim(); if(!t||!ws) return; send({kind:"chat",text:t}); $("chat-input").value=""; };
+const drawer = open => { $("chat").classList.toggle("open",open); $("chat-close").classList.toggle("hidden",!open); };
+$("chat-toggle").onclick=()=>drawer(true); $("chat-close").onclick=()=>drawer(false);
+
+
+/* Procedural network artwork: locally generated, no third-party assets. */
+(function(){
+ const canvas=$("network-art"); if(!canvas) return;
+ const ctx=canvas.getContext("2d"); if(!ctx) return;
+ let w=0,h=0,points=[],raf=0;
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ function resize(){
+  const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+  w=r.width;h=r.height;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);
+  points=Array.from({length:30},(_,i)=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,r:1+Math.random()*1.8,phase:Math.random()*6.28}));
+  draw(0);
+ }
+ function draw(t){
+  ctx.clearRect(0,0,w,h);
+  const pulse=reduced?0:t*.00035;
+  for(let i=0;i<points.length;i++){
+   const p=points[i];
+   if(!reduced){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;}
+   for(let j=i+1;j<points.length;j++){
+    const q=points[j],dx=p.x-q.x,dy=p.y-q.y,dist=Math.hypot(dx,dy);
+    if(dist<105){ctx.strokeStyle="rgba(137,180,229,"+((1-dist/105)*.22)+")";ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}
+   }
+   const glow=.45+.35*Math.sin(p.phase+pulse*5);
+   ctx.fillStyle="rgba(143,222,225,"+glow+")";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+  }
+  if(!reduced)raf=requestAnimationFrame(draw);
+ }
+ if("ResizeObserver" in window){new ResizeObserver(resize).observe(canvas.parentElement);}else window.addEventListener("resize",resize);
+ resize();
+})();
+
+boot();
+</script>
+</body>
+</html>

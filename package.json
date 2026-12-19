@@ -1,0 +1,13 @@
+{
+  "name": "huddlr",
+  "version": "1.0.0",
+  "description": "OAuth 2.0 authentication and WebRTC video calling built with Bonezegei Scripting Language",
+  "main": "app.bzg",
+  "scripts": {
+    "start": "bonezegei app.bzg"
+  },
+  "dependencies": {
+    "http": "^1.0.0"
+  },
+  "license": "MIT"
+}

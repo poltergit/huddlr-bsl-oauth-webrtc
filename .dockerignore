@@ -1,0 +1,6 @@
+.git
+config.bzg
+cert/
+*.pem
+*.key
+lib/
