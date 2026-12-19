@@ -1,7 +1,7 @@
 include("lib/http.bzg");
 include("config.bzg");
 
-var server = http(443, 16, 8, 0, 16);
+var server = http(port, 16, 8, 0, 16);
 var maxParticipants = 8;
 var participantSessions = [null, null, null, null, null, null, null, null];
 var participantInfo = [null, null, null, null, null, null, null, null];
@@ -213,9 +213,15 @@ server.onDisconnect = function (clientId) {
     gc();
 };
 
-if (server.enableTLS(certificatePath, privateKeyPath) == -1) {
-    print("TLS setup failed; the video call server was not started.");
+var ready = 1;
+if (useTLS == 1) {
+  if (server.enableTLS(certificatePath, privateKeyPath) == -1) {
+    ready = 0;
+  }
+}
+if (ready == 1) {
+  print("Open " + baseUrl);
+  server.run();
 } else {
-    print("Open " + baseUrl);
-    server.run();
+  print("TLS setup failed; the video call server was not started.");
 }
