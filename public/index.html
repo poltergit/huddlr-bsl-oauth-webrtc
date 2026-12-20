@@ -406,7 +406,7 @@ async function onSignal(from,d){
     }else if(d.candidate){
       if(pc.remoteDescription){
         await pc.addIceCandidate(d.candidate);
-        console.info("[webrtc] REMOTE_CANDIDATE_APPLIED",{from,candidateType:(d.candidate.candidate||"").match(/ typ (\\w+)/)?.[1]||"unknown"});
+        console.info("[webrtc] REMOTE_CANDIDATE_APPLIED",{from,candidateType:(d.candidate.candidate||"").match(/ typ (\w+)/)?.[1]||"unknown"});
       }else{
         p.queue.push(d.candidate);
         console.info("[webrtc] CANDIDATE_QUEUED",{from,queued:p.queue.length});
