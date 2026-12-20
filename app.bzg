@@ -217,11 +217,45 @@ server.onData = function (message, clientId) {
         if (kind == "signal") {
             var target = profileField(incoming, "target");
             var data = profileField(incoming, "data");
+            var messageId = profileField(data, "m");
+            var chunkIndex = profileField(data, "i");
+            var chunkTotal = profileField(data, "n");
+            var forwarded = 0;
             if (target.type == "number" && target >= 0 && target < maxParticipants &&
                 int(target) == target && target != clientId && participantSessions[target] != null &&
                 data.type == "object") {
                 server.send(target, stringifyJSON({kind: "signal", from: clientId, data: data}));
+                forwarded = 1;
+                print("SIGNAL_FORWARDED from:");
+                print(clientId);
+                print("to:");
+                print(target);
+                print("message:");
+                print(messageId);
+                print("chunk:");
+                print(chunkIndex);
+                print("of:");
+                print(chunkTotal);
+            } else {
+                print("SIGNAL_REJECTED from:");
+                print(clientId);
+                print("target:");
+                print(target);
+                print("message:");
+                print(messageId);
+                print("chunk:");
+                print(chunkIndex);
             }
+            var ackStatus = "rejected";
+            if (forwarded == 1) ackStatus = "forwarded";
+            server.send(clientId, stringifyJSON({
+                kind: "signal-ack",
+                target: target,
+                message: messageId,
+                index: chunkIndex,
+                total: chunkTotal,
+                status: ackStatus
+            }));
         } else if (kind == "chat") {
             var text = profileField(incoming, "text");
             if (text.type == "string" && text.size > 0 && text.size <= 1000) {
