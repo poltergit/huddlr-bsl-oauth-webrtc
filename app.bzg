@@ -166,8 +166,15 @@ server.onConnect = function (clientId, path) {
   if (clientId < 0 || clientId >= maxParticipants) {
     print("REJECTED: id outside slot range");
     server.close(clientId);
-  } else if (path != "/signal" || server.getHeader("Origin") != baseUrl || profileJson == null) {
-    print("REJECTED: path, origin or session check failed");
+  } else if (path != "/signal") {
+    print("REJECTED: wrong path");
+    print(path);
+    server.close(clientId);
+  } else if (server.getHeader("Origin") != baseUrl) {
+    print("REJECTED: origin mismatch");
+    server.close(clientId);
+  } else if (profileJson == null) {
+    print("REJECTED: no login session");
     server.close(clientId);
   } else {
     var profile = parseJSON(profileJson);
@@ -188,6 +195,8 @@ server.onConnect = function (clientId, path) {
     participantSessions[clientId] = server.getCookie("bsl_session");
     participantInfo[clientId] = {name: name, picture: picture};
     server.send(clientId, stringifyJSON({kind: "self", id: clientId, user: participantInfo[clientId]}));
+        print("REGISTERED:");
+    print(name);
     for (var i = 0; i < maxParticipants; i = i + 1) {
       if (i != clientId && participantSessions[i] != null) {
         server.send(clientId, stringifyJSON({kind: "existing", id: i, user: participantInfo[i]}));
