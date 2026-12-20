@@ -13,7 +13,7 @@ function isSuccess(response) {
     return substr(response, 0, 5) == "HTTP/" && substr(response, 9, 3) == "200";
 }
 
-function finishLogin(tokenUrl, clientId, clientSecret, redirectUri, profileUrl) {
+function finishLogin(tokenUrl, clientId, clientSecret, redirectUri, profileUrl, provider) {
     if (server.oauthValidateState() != 1) {
         server.sendResponse("Invalid or expired OAuth state.", "text/plain", 400);
         return;
@@ -39,7 +39,27 @@ function finishLogin(tokenUrl, clientId, clientSecret, redirectUri, profileUrl) 
         server.sendResponse("Could not retrieve the provider profile.", "text/plain", 502);
         return;
     }
-    var sessionId = server.oauthSessionCreate(server.getResponseBody(profileResponse));
+    var providerProfile = parseJSON(server.getResponseBody(profileResponse));
+    var displayName = "";
+    var avatarUrl = "";
+    if (provider == "google") {
+        displayName = providerProfile.name;
+        avatarUrl = providerProfile.picture;
+    } else {
+        displayName = providerProfile.name;
+        if (displayName == null || displayName == "") {
+            displayName = providerProfile.login;
+        }
+        avatarUrl = providerProfile.avatar_url;
+    }
+    if (displayName == null || displayName == "") {
+        displayName = "Participant";
+    }
+    if (avatarUrl == null) {
+        avatarUrl = "";
+    }
+    var normalizedProfile = stringifyJSON({name: displayName, picture: avatarUrl});
+    var sessionId = server.oauthSessionCreate(normalizedProfile);
     if (sessionId == null) {
         server.sendResponse("The profile was invalid or the session store is full.", "text/plain", 503);
         return;
@@ -72,17 +92,28 @@ function removePeer(clientId) {
 }
 
 function profileField(profile, key) {
-    // Missing properties are treated as empty values so callers can safely
-    // inspect .type without dereferencing null.
-    try {
-        var value = profile[key];
-        if (value == null) {
-            return "";
-        }
-        return value;
-    } catch (error) {
-        return "";
+    // BSL object properties must be accessed by name, not with profile[key].
+    // OAuth profiles are normalized at login so name and picture always exist.
+    if (key == "name") {
+        return profile.name;
+    } else if (key == "picture") {
+        return profile.picture;
+    } else if (key == "kind") {
+        return profile.kind;
+    } else if (key == "target") {
+        return profile.target;
+    } else if (key == "data") {
+        return profile.data;
+    } else if (key == "m") {
+        return profile.m;
+    } else if (key == "i") {
+        return profile.i;
+    } else if (key == "n") {
+        return profile.n;
+    } else if (key == "text") {
+        return profile.text;
     }
+    return "";
 }
 
 server.get = function (path, request) {
@@ -101,10 +132,10 @@ server.get = function (path, request) {
         }
     } else if (path == "/google-callback") {
         finishLogin("https://oauth2.googleapis.com/token", googleClientId,
-            googleClientSecret, googleRedirectUri, "https://openidconnect.googleapis.com/v1/userinfo");
+            googleClientSecret, googleRedirectUri, "https://openidconnect.googleapis.com/v1/userinfo", "google");
     } else if (path == "/github-callback") {
         finishLogin("https://github.com/login/oauth/access_token", githubClientId,
-            githubClientSecret, githubRedirectUri, "https://api.github.com/user");
+            githubClientSecret, githubRedirectUri, "https://api.github.com/user", "github");
     } else if (path == "/api/me") {
         var profile = server.oauthSessionGet();
         if (profile == null) {
