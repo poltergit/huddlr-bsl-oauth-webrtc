@@ -370,12 +370,12 @@ function makePeer(id, initiator){
   const v=document.createElement("video"); v.autoplay=true; v.playsInline=true;
   const b=document.createElement("div"); b.className="badge"; b.textContent=u.name;
   const cn=document.createElement("div"); cn.className="conn"; cn.textContent="Connecting…"; tile.append(ph,v,cn,b); addExp(tile);
-  let relayN=0, errC=""; const st=()=>{ if(cn.isConnected && pc.connectionState!=="failed") cn.textContent=`Connecting… ${pc.signalingState} · ice ${pc.iceConnectionState} · relay ${relayN}${errC?" · err "+errC:""} · tx ${p.tx||0} · ack ${p.acked||0} · chunks ${p.rxChunks||0} · rx ${p.rx||0}`; };
+  let relayN=0, errC=""; const st=()=>{ if(cn.isConnected && pc.connectionState!=="failed") cn.textContent=`Connecting… ${pc.signalingState} · ice ${pc.iceConnectionState} · relay ${relayN}${errC?" · err "+errC:""} · rx ${p.rx||0}`; };
   p.st=st; pc.onsignalingstatechange=st; pc.oniceconnectionstatechange=st; pc.onicecandidateerror=e=>{ errC=e.errorCode; st(); }; st(); $("videos").appendChild(tile); p.tile=tile; layout(); setStatus();
   if(stream) stream.getTracks().forEach(t=>pc.addTrack(t,stream));
   pc.ontrack = e => { v.srcObject = e.streams[0]; };
   pc.onicecandidate = e => { if(e.candidate){ if(/ typ relay/.test(e.candidate.candidate)) relayN++; sendSig(id,{candidate:e.candidate}); st(); } };
-  pc.onconnectionstatechange = ()=>{ const c=pc.connectionState; if(c==="connected") cn.remove(); else if(c==="failed"){ cn.textContent="Connection failed · "+pc.iceConnectionState+" · check console diagnostics"; if(!cn.isConnected) tile.appendChild(cn); } };
+  pc.onconnectionstatechange = ()=>{ const c=pc.connectionState; if(c==="connected") cn.remove(); else if(c==="failed"){ cn.textContent="Can't connect. Their network may need a TURN relay."; if(!cn.isConnected) tile.appendChild(cn); } };
   if(initiator){
     pc.onnegotiationneeded = async()=>{ try{ await pc.setLocalDescription(await pc.createOffer());
       sendSig(id,{sdp:pc.localDescription}); }catch(e){console.error(e);} };
