@@ -258,7 +258,13 @@ async function connect(first){
       setTimeout(()=>{ if(!intentional&&stream) connect(false); },1500*retries); }
     else { leave(); sys("Couldn't reconnect. Check your connection and press Join again."); } };
 }
-function dropPeers(){ peers.forEach((p,id)=>closePeer(id)); asm.clear(); }
+function dropPeers(){
+  peers.forEach((p,id)=>closePeer(id));
+  for(const a of asm.values()) clearTimeout(a.timer);
+  asm.clear();
+  for(const a of pendingSig.values()) clearTimeout(a.timer);
+  pendingSig.clear();
+}
 $("leave").onclick = ()=>leave();
 function leave(){
   intentional=true; reconnecting=false; clearInterval(window.ka);
@@ -270,18 +276,79 @@ function leave(){
   $("chat-input").disabled=true; $("chat-send").disabled=true;
   setStatus(); layout();
 }
-let sigSeq=0; const asm=new Map();
+let sigSeq=0;
+const asm=new Map(), pendingSig=new Map();
 function sendSig(target,data){
-  const b=btoa(unescape(encodeURIComponent(JSON.stringify(data)))), id=myId+"-"+(++sigSeq), n=Math.ceil(b.length/500);
-  for(let i=0;i<n;i++) send({kind:"signal",target,data:{m:id,i,n,c:b.slice(i*500,(i+1)*500)}});
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const id=myId+"-"+(++sigSeq), n=Math.ceil(b.length/500);
+  const peer=peers.get(target);
+  const pending={target,total:n,acked:0,rejected:0,timer:null};
+  pending.timer=setTimeout(()=>{
+    console.error("[signal] ACK TIMEOUT", {target,message:id,acked:pending.acked,total:n,rejected:pending.rejected});
+    if(peer&&peer.st) peer.st();
+    pendingSig.delete(id);
+  },20000);
+  pendingSig.set(id,pending);
+  console.info("[signal] SEND", {target,message:id,chunks:n,bytes:b.length,type:data.sdp?data.sdp.type:"candidate"});
+  for(let i=0;i<n;i++){
+    const chunk={m:id,i,n,c:b.slice(i*500,(i+1)*500)};
+    const sent=send({kind:"signal",target,data:chunk});
+    if(peer){peer.tx=(peer.tx||0)+1;if(!sent)peer.txFailed=(peer.txFailed||0)+1;if(peer.st)peer.st();}
+    console.info("[signal] CHUNK_SENT", {target,message:id,index:i,total:n,sent});
+    if(!sent) console.error("[signal] WEBSOCKET_NOT_OPEN", {target,message:id,index:i});
+  }
+}
+function onSignalAck(m){
+  const p=pendingSig.get(m.message);
+  console.info("[signal] ACK", {target:m.target,message:m.message,index:m.index,total:m.total,status:m.status});
+  const peer=peers.get(m.target);
+  if(peer){
+    if(m.status==="forwarded") peer.acked=(peer.acked||0)+1;
+    else peer.ackRejected=(peer.ackRejected||0)+1;
+    if(peer.st) peer.st();
+  }
+  if(!p) return;
+  if(m.status==="forwarded") p.acked++;
+  else p.rejected++;
+  if(p.acked+p.rejected>=p.total){
+    clearTimeout(p.timer);
+    pendingSig.delete(m.message);
+    console.info("[signal] MESSAGE_FORWARDING_COMPLETE", {target:p.target,message:m.message,acked:p.acked,rejected:p.rejected,total:p.total});
+  }
 }
 function onChunk(from,d){
-  if(!d||d.m===undefined) return;
-  const k=from+":"+d.m; let a=asm.get(k); if(!a){ a={n:d.n,p:[],got:0}; asm.set(k,a); }
-  if(a.p[d.i]===undefined){ a.p[d.i]=d.c; a.got++; }
-  if(a.got===a.n){ asm.delete(k); try{ onSignal(from,JSON.parse(decodeURIComponent(escape(atob(a.p.join("")))))); }catch(e){ console.error("signal decode",e); } }
+  if(!d||typeof d.m!=="string"||!Number.isInteger(d.i)||!Number.isInteger(d.n)||
+     d.n<1||d.n>1000||d.i<0||d.i>=d.n||typeof d.c!=="string"){
+    console.error("[signal] INVALID_CHUNK", {from,data:d}); return;
+  }
+  const k=from+":"+d.m; let a=asm.get(k);
+  if(!a){
+    a={n:d.n,p:[],got:0,bytes:0,timer:null};
+    a.timer=setTimeout(()=>{
+      console.error("[signal] ASSEMBLY_TIMEOUT", {from,message:d.m,received:a.got,total:a.n,bytes:a.bytes});
+      asm.delete(k);
+    },15000);
+    asm.set(k,a);
+    console.info("[signal] ASSEMBLY_STARTED", {from,message:d.m,total:d.n});
+  }
+  if(a.n!==d.n){console.error("[signal] CHUNK_COUNT_MISMATCH",{from,message:d.m,expected:a.n,received:d.n});return;}
+  if(a.p[d.i]===undefined){a.p[d.i]=d.c;a.got++;a.bytes+=d.c.length;}
+  console.info("[signal] CHUNK_RECEIVED", {from,message:d.m,index:d.i,total:d.n,received:a.got,bytes:a.bytes});
+  const peer=peers.get(from); if(peer){peer.rxChunks=(peer.rxChunks||0)+1;if(peer.st)peer.st();}
+  if(a.got===a.n){
+    clearTimeout(a.timer);asm.delete(k);
+    try{
+      const decoded=JSON.parse(decodeURIComponent(escape(atob(a.p.join("")))));
+      console.info("[signal] MESSAGE_REASSEMBLED", {from,message:d.m,chunks:a.n,bytes:a.bytes,type:decoded.sdp?decoded.sdp.type:"candidate"});
+      onSignal(from,decoded);
+    }catch(e){console.error("[signal] REASSEMBLY_DECODE_FAILED",{from,message:d.m,error:e});}
+  }
 }
-const send = o => ws && ws.readyState===1 && ws.send(JSON.stringify(o));
+const send = o => {
+  if(!ws||ws.readyState!==1) return false;
+  try{ws.send(JSON.stringify(o));return true;}
+  catch(e){console.error("[signal] WEBSOCKET_SEND_FAILED",e);return false;}
+};
 
 function handle(m){
   if(m.kind==="self"){ myId=m.id; }
@@ -289,6 +356,7 @@ function handle(m){
   else if(m.kind==="joined"){ users.set(m.id,m.user); makePeer(m.id,false); sys(`${m.user.name} joined`); }
   else if(m.kind==="left"){ const u=users.get(m.id); if(u) sys(`${u.name} left`); users.delete(m.id); closePeer(m.id); }
   else if(m.kind==="signal"){ onChunk(m.from,m.data); }
+  else if(m.kind==="signal-ack"){ onSignalAck(m); }
   else if(m.kind==="chat"){ addChat(m.from,m.text); }
 }
 
@@ -302,12 +370,12 @@ function makePeer(id, initiator){
   const v=document.createElement("video"); v.autoplay=true; v.playsInline=true;
   const b=document.createElement("div"); b.className="badge"; b.textContent=u.name;
   const cn=document.createElement("div"); cn.className="conn"; cn.textContent="Connecting…"; tile.append(ph,v,cn,b); addExp(tile);
-  let relayN=0, errC=""; const st=()=>{ if(cn.isConnected && pc.connectionState!=="failed") cn.textContent=`Connecting… ${pc.signalingState} · ice ${pc.iceConnectionState} · relay ${relayN}${errC?" · err "+errC:""} · rx ${p.rx||0}`; };
+  let relayN=0, errC=""; const st=()=>{ if(cn.isConnected && pc.connectionState!=="failed") cn.textContent=`Connecting… ${pc.signalingState} · ice ${pc.iceConnectionState} · relay ${relayN}${errC?" · err "+errC:""} · tx ${p.tx||0} · ack ${p.acked||0} · chunks ${p.rxChunks||0} · rx ${p.rx||0}`; };
   p.st=st; pc.onsignalingstatechange=st; pc.oniceconnectionstatechange=st; pc.onicecandidateerror=e=>{ errC=e.errorCode; st(); }; st(); $("videos").appendChild(tile); p.tile=tile; layout(); setStatus();
   if(stream) stream.getTracks().forEach(t=>pc.addTrack(t,stream));
   pc.ontrack = e => { v.srcObject = e.streams[0]; };
   pc.onicecandidate = e => { if(e.candidate){ if(/ typ relay/.test(e.candidate.candidate)) relayN++; sendSig(id,{candidate:e.candidate}); st(); } };
-  pc.onconnectionstatechange = ()=>{ const c=pc.connectionState; if(c==="connected") cn.remove(); else if(c==="failed"){ cn.textContent="Can't connect. Their network may need a TURN relay."; if(!cn.isConnected) tile.appendChild(cn); } };
+  pc.onconnectionstatechange = ()=>{ const c=pc.connectionState; if(c==="connected") cn.remove(); else if(c==="failed"){ cn.textContent="Connection failed · "+pc.iceConnectionState+" · check console diagnostics"; if(!cn.isConnected) tile.appendChild(cn); } };
   if(initiator){
     pc.onnegotiationneeded = async()=>{ try{ await pc.setLocalDescription(await pc.createOffer());
       sendSig(id,{sdp:pc.localDescription}); }catch(e){console.error(e);} };
@@ -316,7 +384,9 @@ function makePeer(id, initiator){
   return p;
 }
 async function onSignal(from,d){
-  const p = peers.get(from) || makePeer(from,false), pc=p.pc; p.rx=(p.rx||0)+1; if(p.st) p.st();
+  const p = peers.get(from) || makePeer(from,false), pc=p.pc; p.rx=(p.rx||0)+1;
+  console.info("[signal] COMPLETE_MESSAGE_APPLIED", {from,rx:p.rx,type:d.sdp?d.sdp.type:"candidate",signalingState:pc.signalingState,iceState:pc.iceConnectionState});
+  if(p.st) p.st();
   try{
     if(d.sdp){
       await pc.setRemoteDescription(d.sdp);
