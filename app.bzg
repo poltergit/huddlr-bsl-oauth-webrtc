@@ -2,9 +2,9 @@ include("lib/http.bzg");
 include("config.bzg");
 
 var server = http(port, 16, 8, 0, 16);
-var maxParticipants = 8;
-var participantSessions = [null, null, null, null, null, null, null, null];
-var participantInfo = [null, null, null, null, null, null, null, null];
+var maxParticipants = 32;
+var participantSessions = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
+var participantInfo = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
 
 function isSuccess(response) {
     if (response == null) {
@@ -112,6 +112,17 @@ server.get = function (path, request) {
         } else {
             server.sendResponse(profile, "application/json", 200);
         }
+        } else if (path == "/api/ice") {
+  if (server.oauthSessionGet() == null) {
+    server.sendResponse("Sign in required.", "text/plain", 401);
+  } else {
+    var json = "{\"iceServers\":[{\"urls\":\"stun:stun.l.google.com:19302\"}";
+    if (turnUrls != "") {
+      json = json + ",{\"urls\":\"" + turnUrls + "\",\"username\":\"" + turnUser + "\",\"credential\":\"" + turnPass + "\"}";
+    }
+    json = json + "]}";
+    server.sendResponse(json, "application/json", 200);
+  }
     } else {
         server.sendResponse("Not found.", "text/plain", 404);
     }
@@ -145,6 +156,8 @@ server.post = function (path, request) {
 };
 
 server.onConnect = function (clientId, path) {
+    print("connect id:");
+print(clientId);
     var profileJson = server.oauthSessionGet();
     if (!validParticipantId(clientId) || path != "/signal" ||
         server.getHeader("Origin") != baseUrl || profileJson == null) {
