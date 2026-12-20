@@ -156,39 +156,46 @@ server.post = function (path, request) {
 };
 
 server.onConnect = function (clientId, path) {
-    print("connect id:");
-print(clientId);
-    var profileJson = server.oauthSessionGet();
-    if (!validParticipantId(clientId) || path != "/signal" ||
-        server.getHeader("Origin") != baseUrl || profileJson == null) {
-        server.close(clientId);
-    } else {
-        var profile = parseJSON(profileJson);
-        var name = profileField(profile, "name");
-        if (name.type != "string" || name == "") {
-            name = profileField(profile, "login");
-        }
-        if (name.type != "string" || name == "") {
-            name = "Participant";
-        }
-        var picture = profileField(profile, "picture");
-        if (picture.type != "string") {
-            picture = profileField(profile, "avatar_url");
-        }
-        if (picture.type != "string") {
-            picture = "";
-        }
-        participantSessions[clientId] = server.getCookie("bsl_session");
-        participantInfo[clientId] = {name: name, picture: picture};
-        server.send(clientId, stringifyJSON({kind: "self", id: clientId, user: participantInfo[clientId]}));
-        for (var i = 0; i < maxParticipants; i = i + 1) {
-            if (i != clientId && participantSessions[i] != null) {
-                server.send(clientId, stringifyJSON({kind: "existing", id: i, user: participantInfo[i]}));
-                server.send(i, stringifyJSON({kind: "joined", id: clientId, user: participantInfo[clientId]}));
-            }
-        }
+  print("connect id:");
+  print(clientId);
+  print("origin:");
+  print(server.getHeader("Origin"));
+  print("expected:");
+  print(baseUrl);
+  var profileJson = server.oauthSessionGet();
+  if (clientId < 0 || clientId >= maxParticipants) {
+    print("REJECTED: id outside slot range");
+    server.close(clientId);
+  } else if (path != "/signal" || server.getHeader("Origin") != baseUrl || profileJson == null) {
+    print("REJECTED: path, origin or session check failed");
+    server.close(clientId);
+  } else {
+    var profile = parseJSON(profileJson);
+    var name = profileField(profile, "name");
+    if (name.type != "string" || name == "") {
+      name = profileField(profile, "login");
     }
-     gc();
+    if (name.type != "string" || name == "") {
+      name = "Participant";
+    }
+    var picture = profileField(profile, "picture");
+    if (picture.type != "string") {
+      picture = profileField(profile, "avatar_url");
+    }
+    if (picture.type != "string") {
+      picture = "";
+    }
+    participantSessions[clientId] = server.getCookie("bsl_session");
+    participantInfo[clientId] = {name: name, picture: picture};
+    server.send(clientId, stringifyJSON({kind: "self", id: clientId, user: participantInfo[clientId]}));
+    for (var i = 0; i < maxParticipants; i = i + 1) {
+      if (i != clientId && participantSessions[i] != null) {
+        server.send(clientId, stringifyJSON({kind: "existing", id: i, user: participantInfo[i]}));
+        server.send(i, stringifyJSON({kind: "joined", id: clientId, user: participantInfo[clientId]}));
+      }
+    }
+  }
+  gc();
 };
 
 server.onData = function (message, clientId) {
