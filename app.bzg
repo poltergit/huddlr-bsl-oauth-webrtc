@@ -246,13 +246,15 @@ server.onData = function (message, clientId) {
                 print("chunk:");
                 print(chunkIndex);
             }
+            var ackStatus = "rejected";
+            if (forwarded == 1) ackStatus = "forwarded";
             server.send(clientId, stringifyJSON({
                 kind: "signal-ack",
                 target: target,
                 message: messageId,
                 index: chunkIndex,
                 total: chunkTotal,
-                status: forwarded == 1 ? "forwarded" : "rejected"
+                status: ackStatus
             }));
         } else if (kind == "chat") {
             var text = profileField(incoming, "text");
