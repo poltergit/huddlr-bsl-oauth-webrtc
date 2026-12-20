@@ -178,7 +178,7 @@ Complete this table with the actual group roster and each member's work before s
 
 | Member | GitHub username | Specific contribution |
 |---|---|---|
-| [Member 1] | [username] | [Verified contribution] |
+| [Member 1] | LumpestBeefBroth | [Verified contribution] |
 | [Member 2] | [username] | [Verified contribution] |
 | [Member 3] | [username] | [Verified contribution] |
 | [Member 4] | [username] | [Verified contribution] |
