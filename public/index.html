@@ -385,18 +385,36 @@ function makePeer(id, initiator){
 }
 async function onSignal(from,d){
   const p = peers.get(from) || makePeer(from,false), pc=p.pc; p.rx=(p.rx||0)+1;
-  console.info("[signal] COMPLETE_MESSAGE_APPLIED", {from,rx:p.rx,type:d.sdp?d.sdp.type:"candidate",signalingState:pc.signalingState,iceState:pc.iceConnectionState});
+  console.info("[signal] COMPLETE_MESSAGE_RECEIVED", {from,rx:p.rx,type:d.sdp?d.sdp.type:"candidate",signalingState:pc.signalingState,iceState:pc.iceConnectionState});
   if(p.st) p.st();
   try{
     if(d.sdp){
+      console.info("[webrtc] APPLY_REMOTE_DESCRIPTION_START",{from,type:d.sdp.type,sdpBytes:(d.sdp.sdp||"").length});
       await pc.setRemoteDescription(d.sdp);
-      while(p.queue.length) await pc.addIceCandidate(p.queue.shift());
-      if(d.sdp.type==="offer"){ await pc.setLocalDescription(await pc.createAnswer());
-        sendSig(from,{sdp:pc.localDescription}); }
+      console.info("[webrtc] REMOTE_DESCRIPTION_APPLIED",{from,type:d.sdp.type,signalingState:pc.signalingState});
+      while(p.queue.length){
+        const candidate=p.queue.shift();
+        await pc.addIceCandidate(candidate);
+        console.info("[webrtc] QUEUED_CANDIDATE_APPLIED",{from,remaining:p.queue.length});
+      }
+      if(d.sdp.type==="offer"){
+        const answer=await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        console.info("[webrtc] LOCAL_ANSWER_CREATED",{from,signalingState:pc.signalingState});
+        sendSig(from,{sdp:pc.localDescription});
+      }
     }else if(d.candidate){
-      if(pc.remoteDescription) await pc.addIceCandidate(d.candidate); else p.queue.push(d.candidate);
+      if(pc.remoteDescription){
+        await pc.addIceCandidate(d.candidate);
+        console.info("[webrtc] REMOTE_CANDIDATE_APPLIED",{from,candidateType:(d.candidate.candidate||"").match(/ typ (\\w+)/)?.[1]||"unknown"});
+      }else{
+        p.queue.push(d.candidate);
+        console.info("[webrtc] CANDIDATE_QUEUED",{from,queued:p.queue.length});
+      }
     }
-  }catch(e){ console.error("signal error",e); }
+  }catch(e){
+    console.error("[webrtc] SIGNAL_PROCESSING_FAILED",{from,type:d.sdp?d.sdp.type:"candidate",signalingState:pc.signalingState,iceState:pc.iceConnectionState,error:e});
+  }
 }
 function closePeer(id){
   const p=peers.get(id); if(!p) return;
