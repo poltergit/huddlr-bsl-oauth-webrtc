@@ -247,7 +247,9 @@ server.onData = function (message, clientId) {
                 print(chunkIndex);
             }
             var ackStatus = "rejected";
-            if (forwarded == 1) ackStatus = "forwarded";
+            if (forwarded == 1) {
+                ackStatus = "forwarded";
+            }
             server.send(clientId, stringifyJSON({
                 kind: "signal-ack",
                 target: target,
