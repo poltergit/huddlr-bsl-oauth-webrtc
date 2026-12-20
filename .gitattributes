@@ -1,1 +1,2 @@
 *.bzg linguist-language=JavaScript
+*.sh text eol=lf
