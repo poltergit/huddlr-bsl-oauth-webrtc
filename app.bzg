@@ -5,6 +5,7 @@ var server = http(port, 16, 8, 0, 16);
 var maxParticipants = 32;
 var participantSessions = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
 var participantInfo = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
+var participantRooms = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
 
 function isSuccess(response) {
     if (response == null) {
@@ -80,13 +81,32 @@ function removePeer(clientId) {
         return;
     }
     if (participantSessions[clientId] != null) {
+        var room = participantRooms[clientId];
         participantSessions[clientId] = null;
         participantInfo[clientId] = null;
+        participantRooms[clientId] = null;
         var departure = stringifyJSON({kind: "left", id: clientId});
-        for (var i = 0; i < maxParticipants; i = i + 1) {
-            if (participantSessions[i] != null) {
-                server.send(i, departure);
+        if (room != null) {
+            for (var i = 0; i < maxParticipants; i = i + 1) {
+                if (participantSessions[i] != null && participantRooms[i] == room) {
+                    server.send(i, departure);
+                }
             }
+        }
+    }
+}
+
+function joinRoom(clientId, room) {
+    if (room.type != "string" || room.size != 6) {
+        server.send(clientId, stringifyJSON({kind: "room-error", message: "Invalid room key."}));
+        return;
+    }
+    participantRooms[clientId] = room;
+    server.send(clientId, stringifyJSON({kind: "room-joined", id: clientId, room: room, user: participantInfo[clientId]}));
+    for (var i = 0; i < maxParticipants; i = i + 1) {
+        if (i != clientId && participantSessions[i] != null && participantRooms[i] == room) {
+            server.send(clientId, stringifyJSON({kind: "existing", id: i, user: participantInfo[i]}));
+            server.send(i, stringifyJSON({kind: "joined", id: clientId, user: participantInfo[clientId]}));
         }
     }
 }
@@ -112,6 +132,10 @@ function profileField(profile, key) {
         return profile.n;
     } else if (key == "text") {
         return profile.text;
+    } else if (key == "room") {
+        return profile.room;
+    } else if (key == "message") {
+        return profile.message;
     }
     return "";
 }
@@ -225,15 +249,9 @@ server.onConnect = function (clientId, path) {
     }
     participantSessions[clientId] = server.getCookie("bsl_session");
     participantInfo[clientId] = {name: name, picture: picture};
-    server.send(clientId, stringifyJSON({kind: "self", id: clientId, user: participantInfo[clientId]}));
-        print("REGISTERED:");
-    print(name);
-    for (var i = 0; i < maxParticipants; i = i + 1) {
-      if (i != clientId && participantSessions[i] != null) {
-        server.send(clientId, stringifyJSON({kind: "existing", id: i, user: participantInfo[i]}));
-        server.send(i, stringifyJSON({kind: "joined", id: clientId, user: participantInfo[clientId]}));
-      }
-    }
+        participantRooms[clientId] = null;
+        print("AUTHENTICATED, WAITING FOR ROOM:");
+        print(name);
   }
   gc();
 };
@@ -245,7 +263,9 @@ server.onData = function (message, clientId) {
             return;
         }
         var kind = profileField(incoming, "kind");
-        if (kind == "signal") {
+        if (participantRooms[clientId] == null && kind == "join-room") {
+            joinRoom(clientId, profileField(incoming, "room"));
+        } else if (participantRooms[clientId] != null && kind == "signal") {
             var target = profileField(incoming, "target");
             var data = profileField(incoming, "data");
             var messageId = profileField(data, "m");
@@ -254,6 +274,7 @@ server.onData = function (message, clientId) {
             var forwarded = 0;
             if (target.type == "number" && target >= 0 && target < maxParticipants &&
                 int(target) == target && target != clientId && participantSessions[target] != null &&
+                participantRooms[target] == participantRooms[clientId] &&
                 data.type == "object") {
                 server.send(target, stringifyJSON({kind: "signal", from: clientId, data: data}));
                 forwarded = 1;
@@ -289,12 +310,12 @@ server.onData = function (message, clientId) {
                 total: chunkTotal,
                 status: ackStatus
             }));
-        } else if (kind == "chat") {
+        } else if (participantRooms[clientId] != null && kind == "chat") {
             var text = profileField(incoming, "text");
             if (text.type == "string" && text.size > 0 && text.size <= 1000) {
                 var outgoing = stringifyJSON({kind: "chat", from: clientId, text: text});
                 for (var i = 0; i < maxParticipants; i = i + 1) {
-                    if (participantSessions[i] != null) {
+                    if (participantSessions[i] != null && participantRooms[i] == participantRooms[clientId]) {
                         server.send(i, outgoing);
                     }
                 }

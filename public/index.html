@@ -90,6 +90,25 @@ aside h3{padding:14px 16px;font-size:.95rem;border-bottom:1px solid var(--line);
 #chat-input:focus{border-color:var(--brand)}
 #chat-send{background:var(--brand);width:42px;border-radius:50%;color:var(--ink);display:grid;place-items:center}
 #chat-send:disabled,#chat-input:disabled{opacity:.4;cursor:not-allowed}
+#lobby{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(100% 80% at 0% 0%,color-mix(in srgb,var(--brand) 14%,transparent),transparent 62%),var(--bg)}
+.lobby-wrap{width:min(100%,760px)}
+.lobby-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}
+.lobby-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(22px,5vw,42px)}
+.lobby-panel h1{font:700 clamp(1.8rem,5vw,2.7rem)/1.05 var(--disp);margin-bottom:8px}
+.lobby-panel>p{color:var(--mute);margin-bottom:26px;line-height:1.5}
+.room-actions{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.room-actions>div+div{border-left:1px solid var(--line);padding-left:28px}
+.room-actions h2{font:700 1.2rem var(--disp);margin-bottom:8px}
+.room-actions p{font-size:.9rem;color:var(--mute);line-height:1.45;margin-bottom:16px}
+.room-btn{height:46px;padding:0 18px;border-radius:10px;font-weight:700;background:var(--brand);color:var(--ink)}
+.room-btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.room-field{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);padding:0 12px;font:600 1rem var(--body);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.room-field:focus{outline:2px solid var(--brand);outline-offset:1px}
+.room-created{display:flex;align-items:center;gap:8px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.room-created[hidden]{display:none}
+.room-created code{font:700 1.2rem var(--disp);letter-spacing:.1em;color:var(--brand);margin-right:auto}
+.room-error{min-height:1.3em;color:var(--red);font-size:.88rem;margin-top:12px}
+.room-code{color:var(--brand);font:700 .9rem var(--disp);letter-spacing:.06em}
 @media(max-width:860px){
 #login{grid-template-columns:1fr;grid-template-rows:minmax(0,40dvh) 1fr}.steps,.lede{display:none}.stage-l{padding:16px 20px}.hero h1{font-size:clamp(1.5rem,6.2vw,2.3rem)}.foot{display:none}
 #identity span{display:none}
@@ -98,6 +117,7 @@ aside{position:fixed;right:0;top:0;bottom:0;width:min(92vw,360px);z-index:20;tra
 aside.open{transform:none;box-shadow:-20px 0 60px #000a}
 #videos{--cols:1!important;overflow-y:auto;align-content:start;grid-auto-rows:minmax(180px,auto)}
 }
+@media(max-width:560px){.room-actions{grid-template-columns:1fr;gap:22px}.room-actions>div+div{border-left:0;border-top:1px solid var(--line);padding:20px 0 0}.room-created{flex-wrap:wrap}.room-created code{width:100%}.lobby-head{margin-bottom:22px}}
 .stage-l{background-image:radial-gradient(120% 80% at 0% 0%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 60%)}
 </style>
 </head>
@@ -133,6 +153,39 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
   </div>
 </section>
 
+<!-- POST-LOGIN ROOM LOBBY -->
+<section id="lobby" class="hidden">
+  <div class="lobby-wrap">
+    <div class="lobby-head">
+      <div class="logo"><svg class="mk" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="6" r="4.5"/><circle cx="25.5" cy="13" r="4.5"/><circle cx="21.9" cy="24.2" r="4.5"/><circle cx="10.1" cy="24.2" r="4.5"/><circle cx="6.5" cy="13" r="4.5"/></svg>Huddlr</div>
+      <div class="hr"><button class="theme" id="theme-lobby" aria-label="Switch theme"></button><div id="lobby-identity"></div><button id="lobby-logout" class="room-btn secondary">Log out</button></div>
+    </div>
+    <div class="lobby-panel">
+      <h1>Where to?</h1>
+      <p>Create a huddle and share its key, or enter a key to join someone else.</p>
+      <div class="room-actions">
+        <div>
+          <h2>Create a huddle</h2>
+          <p>Get a fresh room key to share with your group.</p>
+          <button id="create-room" class="room-btn">Create huddle space</button>
+        </div>
+        <div>
+          <h2>Join a huddle</h2>
+          <p>Enter the room key shared with you.</p>
+          <input id="room-input" class="room-field" type="text" maxlength="8" placeholder="ROOM KEY" autocomplete="off" aria-label="Room key">
+          <button id="join-room" class="room-btn secondary">Continue</button>
+        </div>
+      </div>
+      <div id="room-created" class="room-created" hidden>
+        <span>Share this key</span><code id="created-key"></code>
+        <button id="copy-room" class="room-btn secondary">Copy key</button>
+        <button id="enter-created-room" class="room-btn">Enter huddle</button>
+      </div>
+      <div id="room-error" class="room-error" role="alert"></div>
+    </div>
+  </div>
+</section>
+
 <!-- APP VIEW -->
 <section id="app" class="hidden">
   <header>
@@ -140,6 +193,7 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
     <div class="hr">
       <button class="theme" id="theme2" aria-label="Switch theme"></button>
       <div id="status">Not in a call</div>
+      <div class="room-code" id="active-room"></div>
       <div id="identity"></div>
       <button id="logout">Log out</button>
     </div>
@@ -175,7 +229,7 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
 <script>
 const $ = id => document.getElementById(id);
 const MAX = 8; let ICE = {iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
-let me = null, myId = null, ws = null, stream = null, camOn = true, micOn = true;
+let me = null, myId = null, ws = null, stream = null, activeRoom = "", camOn = true, micOn = true;
 const peers = new Map(), users = new Map();
 
 const ICONS={mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',micOff:'<path d="M2 2l20 20"/><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.8"/><path d="M19 10v2a7 7 0 0 1-.9 3.4M5 10v2a7 7 0 0 0 11.5 5.4M12 19v3"/>',cam:'<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',camOff:'<path d="M2 2l20 20"/><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.7 0H14a2 2 0 0 1 2 2v3.3l1 1L23 7v10"/>',chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',close:'<path d="M18 6L6 18M6 6l12 12"/>'};
@@ -198,15 +252,48 @@ async function boot(){
     if(!r.ok) throw 0;
     const p = await r.json();
     me = {name: p.name || p.login || "Participant", picture: p.picture || p.avatar_url || ""};
-    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    $("login").classList.add("hidden"); $("lobby").classList.remove("hidden");
     const id=$("identity"); id.innerHTML=""; const a=document.createElement("div"); a.className="av"; fillAvatar(a,me);
     const s=document.createElement("span"); s.textContent=me.name; id.append(a,s);
+    const lobbyId=$("lobby-identity"); lobbyId.innerHTML=""; const lobbyAvatar=document.createElement("div"); lobbyAvatar.className="av"; fillAvatar(lobbyAvatar,me);
+    const lobbyName=document.createElement("span"); lobbyName.textContent=me.name; lobbyId.append(lobbyAvatar,lobbyName);
     fillAvatar($("local-ph"),me); layout(); setStatus();
   }catch(e){
     $("session-status").classList.add("hidden"); $("oauth-buttons").classList.remove("hidden");
   }
 }
 $("logout").onclick = async()=>{ leave(); try{ await fetch("/logout",{method:"POST",credentials:"same-origin"}); }catch(e){} location.href="/"; };
+$("lobby-logout").onclick = $("logout").onclick;
+function openRoom(room){
+  activeRoom=room;
+  $("active-room").textContent="ROOM "+room;
+  $("room-error").textContent="";
+  $("lobby").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  setStatus();
+}
+function createRoomKey(){
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", bytes=crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes,b=>alphabet[b%alphabet.length]).join("");
+}
+$("create-room").onclick=()=>{
+  const room=createRoomKey();
+  $("created-key").textContent=room;
+  $("room-created").hidden=false;
+  $("room-error").textContent="";
+};
+$("copy-room").onclick=async()=>{
+  try{ await navigator.clipboard.writeText($("created-key").textContent); $("copy-room").textContent="Copied"; }
+  catch(e){ $("room-error").textContent="Could not copy automatically. Select and copy the key above."; }
+};
+$("enter-created-room").onclick=()=>openRoom($("created-key").textContent);
+function joinRoomFromInput(){
+  const room=$("room-input").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(room)){ $("room-error").textContent="Enter a valid 6-character room key."; return; }
+  openRoom(room);
+}
+$("join-room").onclick=joinRoomFromInput;
+$("room-input").onkeydown=e=>{ if(e.key==="Enter") joinRoomFromInput(); };
 
 /* ---------- layout / status ---------- */
 function layout(){
@@ -214,7 +301,7 @@ function layout(){
   $("videos").style.setProperty("--cols", n<=1?1:n<=4?2:n<=6?3:4);
 }
 function setStatus(){
-  const st=$("status"), live = ws && ws.readyState===1;
+  const st=$("status"), live = ws && ws.readyState===1 && myId !== null;
   st.textContent = live ? `Live · ${users.size+1} / ${MAX} in lobby` : (reconnecting ? "Reconnecting…" : "Not in a call");
   st.classList.toggle("live", !!live);
 }
@@ -247,12 +334,15 @@ async function connect(first){
   try{ const r=await fetch("/api/ice",{credentials:"same-origin"}); if(r.ok) ICE=await r.json(); }catch(e){}
   const w = new WebSocket(`wss://${location.host}/signal`); ws = w;
   w.onopen = ()=>{ if(ws!==w) return; retries=0; reconnecting=false;
-    $("join").classList.add("hidden"); $("join").disabled=false; $("leave").classList.remove("hidden");
-    $("chat-input").disabled=false; $("chat-send").disabled=false;
-    sys(first?"You joined the huddle.":"Reconnected."); clearInterval(window.ka);
-    window.ka=setInterval(()=>send({kind:"ping"}),25000); setStatus(); };
+    send({kind:"join-room",room:activeRoom});
+    clearTimeout(window.roomJoinTimer);
+    window.roomJoinTimer=setTimeout(()=>{
+      if(ws===w && myId===null){ leave(); $("room-error").textContent="Could not join this room. Check the key and try again."; }
+    },10000);
+    setStatus(); };
   w.onmessage = e => { try{ handle(JSON.parse(e.data)); }catch(err){ console.error(err); } };
   w.onclose = ()=>{ if(ws!==w) return; clearInterval(window.ka); ws=null; dropPeers(); users.clear(); myId=null;
+    clearTimeout(window.roomJoinTimer);
     $("chat-input").disabled=true; $("chat-send").disabled=true;
     if(intentional||!stream) return leave();
     if(retries<6){ reconnecting=true; retries++; setStatus(); sys("Connection lost. Reconnecting…");
@@ -268,13 +358,14 @@ function dropPeers(){
 }
 $("leave").onclick = ()=>leave();
 function leave(){
-  intentional=true; reconnecting=false; clearInterval(window.ka);
+  intentional=true; reconnecting=false; clearInterval(window.ka); clearTimeout(window.roomJoinTimer);
   if(ws){ const w=ws; ws=null; w.onclose=null; try{w.close();}catch(e){} }
   dropPeers();
   if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $("local").srcObject=null; }
   users.clear(); myId=null;
   $("leave").classList.add("hidden"); $("join").classList.remove("hidden"); $("join").disabled=false;
   $("chat-input").disabled=true; $("chat-send").disabled=true;
+  $("app").classList.add("hidden"); $("lobby").classList.remove("hidden");
   setStatus(); layout();
 }
 let sigSeq=0;
@@ -352,7 +443,17 @@ const send = o => {
 };
 
 function handle(m){
-  if(m.kind==="self"){ myId=m.id; }
+  if(m.kind==="room-joined"){
+    myId=m.id; clearTimeout(window.roomJoinTimer);
+    $("join").classList.add("hidden"); $("join").disabled=false; $("leave").classList.remove("hidden");
+    $("chat-input").disabled=false; $("chat-send").disabled=false;
+    sys(reconnecting?"Reconnected.":"You joined room "+activeRoom+".");
+    clearInterval(window.ka); window.ka=setInterval(()=>send({kind:"ping"}),25000); setStatus();
+  }
+  else if(m.kind==="room-error"){
+    const message=m.message||"That room key is invalid.";
+    leave(); $("room-error").textContent=message;
+  }
   else if(m.kind==="existing"){ users.set(m.id,m.user); makePeer(m.id,true); }
   else if(m.kind==="joined"){ users.set(m.id,m.user); makePeer(m.id,false); sys(`${m.user.name} joined`); }
   else if(m.kind==="left"){ const u=users.get(m.id); if(u) sys(`${u.name} left`); users.delete(m.id); closePeer(m.id); }
