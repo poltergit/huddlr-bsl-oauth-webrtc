@@ -183,7 +183,7 @@ Complete this table with the actual group roster and each member's work before s
 | [Phil Marvin Saragoza] | [nysvooo] | [Documentation and testing] |
 | [Francis Pulido] | [username] | [Verified contribution] |
 | [Michael Angelo Quinit] | [username] | [Verified contribution] |
-| [Patrick Josh Fortich] | [username] | [Verified contribution] |
+| [Patrick Josh Fortich] | patrickfortich | [Added Features] |
 
 
 ## Laboratory demonstration and submission
