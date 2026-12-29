@@ -178,11 +178,13 @@ Complete this table with the actual group roster and each member's work before s
 
 | Member | GitHub username | Specific contribution |
 |---|---|---|
-| [Member 1] | LumpestBeefBroth | [Verified contribution] |
-| [Member 2] | [JheoSayson] | [UI/UX Modification] |
-| [Member 3] | [username] | [Verified contribution] |
-| [Member 4] | [username] | [Verified contribution] |
-| [Member 5] | [username] | [Verified contribution] |
+| [Rossmir Adrian Wong] | LumpestBeefBroth | [Verified contribution] |
+| [Jheo Sayson] | [JheoSayson] | [UI/UX Modification] |
+| [Phil Marvin Saragoza] | [nysvooo] | [Documentation and testing] |
+| [Francis Pulido] | [username] | [Verified contribution] |
+| [Michael Angelo Quinit] | [username] | [Verified contribution] |
+| [Patrick Josh Fortich] | [username] | [Verified contribution] |
+
 
 ## Laboratory demonstration and submission
 
