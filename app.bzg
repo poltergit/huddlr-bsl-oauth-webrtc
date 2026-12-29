@@ -137,6 +137,9 @@ function profileField(profile, key) {
     } else if (key == "message") {
         return profile.message;
     }
+    if (key == "reaction") {
+        return profile.reaction;
+    }
     return "";
 }
 
@@ -144,6 +147,10 @@ server.get = function (path, request) {
     server.addHeader("Cache-Control: no-store");
     if (path == "/") {
         server.sendFile("public/index.html");
+    } else if (path == "/call-features.css") {
+        server.sendFile("public/call-features.css");
+    } else if (path == "/call-features.js") {
+        server.sendFile("public/call-features.js");
     } else if (path == "/login/google") {
         if (server.oauthStart("https://accounts.google.com/o/oauth2/v2/auth",
             googleClientId, googleRedirectUri, "openid email profile") != 1) {
@@ -317,6 +324,18 @@ server.onData = function (message, clientId) {
                 for (var i = 0; i < maxParticipants; i = i + 1) {
                     if (participantSessions[i] != null && participantRooms[i] == participantRooms[clientId]) {
                         server.send(i, outgoing);
+                    }
+                }
+            }
+        } else if (participantRooms[clientId] != null && kind == "reaction") {
+            var reaction = profileField(incoming, "reaction");
+            if (reaction.type == "string" &&
+                (reaction == "👍" || reaction == "❤️" || reaction == "😂" ||
+                 reaction == "👏" || reaction == "😮" || reaction == "🎉")) {
+                var reactionOut = stringifyJSON({kind: "reaction", from: clientId, reaction: reaction});
+                for (var i = 0; i < maxParticipants; i = i + 1) {
+                    if (participantSessions[i] != null && participantRooms[i] == participantRooms[clientId]) {
+                        server.send(i, reactionOut);
                     }
                 }
             }

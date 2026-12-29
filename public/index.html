@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Huddlr: Hop on a huddle</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='6' r='4.5' fill='%23f4ede4'/%3E%3Ccircle cx='25.5' cy='13' r='4.5' fill='%23ff5a36'/%3E%3Ccircle cx='21.9' cy='24.2' r='4.5' fill='%23ff5a36'/%3E%3Ccircle cx='10.1' cy='24.2' r='4.5' fill='%23ff5a36'/%3E%3Ccircle cx='6.5' cy='13' r='4.5' fill='%23ff5a36'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/call-features.css">
 <script>try{var m=localStorage.getItem("huddlr-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=m}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <style>
 :root{--bg:#302623;--panel:#3b2e2a;--panel2:#483732;--line:#5f4a41;--text:#f4ede4;--mute:#c2ad9f;--brand:#ff6a47;--ink:#2c1410;--red:#d4574a;--green:#9bd8a6;--r:14px;--body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--disp:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
@@ -193,6 +194,7 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
     <div class="hr">
       <button class="theme" id="theme2" aria-label="Switch theme"></button>
       <div id="status">Not in a call</div>
+      <div id="call-duration" class="call-duration" aria-label="Call duration">00:00:00</div>
       <div class="room-code" id="active-room"></div>
       <div id="identity"></div>
       <button id="logout">Log out</button>
@@ -201,7 +203,7 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
   <div class="main">
     <div class="stage">
       <div id="videos">
-        <div class="tile" id="local-tile">
+        <div class="tile" id="local-tile" data-participant-id="local">
           <div class="av ph" id="local-ph"></div>
           <video id="local" autoplay muted playsinline></video>
           <div class="badge">You</div>
@@ -210,6 +212,14 @@ aside.open{transform:none;box-shadow:-20px 0 60px #000a}
       <div class="controls">
         <button class="cb" id="audio-toggle" title="Mute / unmute microphone" aria-label="Toggle microphone"></button>
         <button class="cb" id="video-toggle" title="Camera on / off" aria-label="Toggle camera"></button>
+        <div class="reaction-picker" id="reaction-picker" aria-label="Send a reaction">
+          <button type="button" data-reaction="👍" aria-label="Send thumbs up reaction">👍</button>
+          <button type="button" data-reaction="❤️" aria-label="Send heart reaction">❤️</button>
+          <button type="button" data-reaction="😂" aria-label="Send laugh reaction">😂</button>
+          <button type="button" data-reaction="👏" aria-label="Send applause reaction">👏</button>
+          <button type="button" data-reaction="😮" aria-label="Send surprised reaction">😮</button>
+          <button type="button" data-reaction="🎉" aria-label="Send celebrate reaction">🎉</button>
+        </div>
         <button class="pill" id="join">Join call</button>
         <button class="pill hidden" id="leave">Leave call</button>
         <button class="cb" id="chat-toggle" title="Chat" aria-label="Open chat"></button>
@@ -359,6 +369,7 @@ function dropPeers(){
 $("leave").onclick = ()=>leave();
 function leave(){
   intentional=true; reconnecting=false; clearInterval(window.ka); clearTimeout(window.roomJoinTimer);
+  if(typeof stopCallTimer==="function") stopCallTimer();
   if(ws){ const w=ws; ws=null; w.onclose=null; try{w.close();}catch(e){} }
   dropPeers();
   if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; $("local").srcObject=null; }
@@ -445,6 +456,8 @@ const send = o => {
 function handle(m){
   if(m.kind==="room-joined"){
     myId=m.id; clearTimeout(window.roomJoinTimer);
+    $("local-tile").dataset.participantId=String(myId);
+    if(typeof startCallTimer==="function") startCallTimer(!reconnecting);
     $("join").classList.add("hidden"); $("join").disabled=false; $("leave").classList.remove("hidden");
     $("chat-input").disabled=false; $("chat-send").disabled=false;
     sys(reconnecting?"Reconnected.":"You joined room "+activeRoom+".");
@@ -460,6 +473,7 @@ function handle(m){
   else if(m.kind==="signal"){ onChunk(m.from,m.data); }
   else if(m.kind==="signal-ack"){ onSignalAck(m); }
   else if(m.kind==="chat"){ addChat(m.from,m.text); }
+  else if(m.kind==="reaction"){ if(typeof showReaction==="function") showReaction(m.from,m.reaction); }
 }
 
 function makePeer(id, initiator){
@@ -468,6 +482,7 @@ function makePeer(id, initiator){
   const pc = new RTCPeerConnection(ICE), p = {pc, queue:[], tile:null};
   peers.set(id,p);
   const tile=document.createElement("div"); tile.className="tile";
+  tile.dataset.participantId=String(id);
   const ph=document.createElement("div"); ph.className="av ph"; fillAvatar(ph,u);
   const v=document.createElement("video"); v.autoplay=true; v.playsInline=true;
   const b=document.createElement("div"); b.className="badge"; b.textContent=u.name;
@@ -609,5 +624,6 @@ document.querySelectorAll(".theme").forEach(b=>b.onclick=()=>{ const n=document.
 $("chat-toggle").innerHTML=ico("chat"); $("chat-send").innerHTML=ico("send"); $("chat-close").innerHTML=ico("close"); syncToggles(); paintTheme(); addExp($("local-tile"));
 boot();
 </script>
+<script src="/call-features.js"></script>
 </body>
 </html>
