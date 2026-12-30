@@ -181,7 +181,7 @@ Complete this table with the actual group roster and each member's work before s
 | [Rossmir Adrian Wong] | LumpestBeefBroth | [Verified contribution] |
 | [Jheo Sayson] | [JheoSayson] | [UI/UX Modification] |
 | [Phil Marvin Saragoza] | [nysvooo] | [Documentation and testing] |
-| [Francis Pulido] | [username] | [Verified contribution] |
+| [Francis Pulido] | [Zorag] | [Integrated Rooms and Room codes] |
 | [Michael Angelo Quinit] | [username] | [Verified contribution] |
 | [Patrick Josh Fortich] | patrickfortich | [Added Features] |
 
